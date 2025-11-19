@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>xoมั้ยอ้วนน</title>
+  <style>
+    :root{
+      --bg:#fff0f6;
+      --card:#ffd6e8;
+      --accent:#ff6fa3;
+      --accent-2:#ff4d90;
+      --muted:#7a2a3b;
+      --glass: rgba(255,255,255,0.6);
+      --tile:#fff;
+      --shadow: 0 6px 18px rgba(122,42,59,0.12);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background: linear-gradient(180deg,var(--bg),#ffeef8);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:28px;
+      color:var(--muted);
+    }
+    .container{
+      width:100%;
+      max-width:920px;
+      background:linear-gradient(180deg,var(--card),#fff9fb);
+      border-radius:18px;
+      padding:20px;
+      box-shadow:var(--shadow);
+      display:grid;
+      grid-template-columns: 400px 1fr;
+      gap:18px;
+    }
+    header{display:flex;align-items:center;gap:12px}
+    .logo{
+      width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:20px;box-shadow:0 6px 14px rgba(255,77,144,0.18)
+    }
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 0;font-size:13px;opacity:0.95}
+
+    /* Board */
+    .board-card{background:var(--glass);border-radius:12px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:330px}
+    .board{display:grid;grid-template-columns:repeat(3,92px);grid-template-rows:repeat(3,92px);gap:12px}
+    .cell{width:92px;height:92px;background:var(--tile);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:var(--accent-2);cursor:pointer;user-select:none;transition:transform .12s ease, box-shadow .12s ease}
+    .cell:hover{transform:translateY(-6px);box-shadow:0 10px 20px rgba(122,42,59,0.08)}
+    .cell.taken{cursor:default;opacity:0.95;transform:none}
+    .controls{display:flex;flex-direction:column;gap:8px;margin-top:12px;align-items:center}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(255,111,163,0.12)}
+    .btn.secondary{background:transparent;color:var(--accent-2);border:2px solid rgba(255,77,144,0.12)}
+
+    /* Sidebar */
+    .panel{padding:18px;border-radius:12px;background:linear-gradient(180deg,#fff,#fff9fb);display:flex;flex-direction:column;gap:12px}
+    label{font-size:13px;color:#5b2330}
+    .row{display:flex;gap:8px;align-items:center}
+    select, .option-btn{padding:8px 10px;border-radius:10px;border:1px solid rgba(122,42,59,0.08);background:white}
+    .option-btn{cursor:pointer}
+    .score{display:flex;gap:12px;align-items:center}
+    .score .item{background:linear-gradient(180deg,#fff,#fff6fb);padding:10px;border-radius:10px;min-width:92px;text-align:center;box-shadow:0 4px 12px rgba(122,42,59,0.04)}
+    .small{font-size:12px;color:#6b2b3a}
+    .winner{font-size:18px;font-weight:700;color:var(--accent-2)}
+    .muted{opacity:0.8;font-size:13px}
+
+    footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+
+    /* responsive */
+    @media (max-width:880px){
+      .container{grid-template-columns:1fr;max-width:520px}
+      .board{grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,72px)}
+      .cell{width:72px;height:72px;font-size:36px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div>
+      <header>
+        <div class="logo">OX</div>
+        <div>
+          <h1 class="text-4xl font-semibold mb-4 text-pink-600">xoมั้ยอ้วนน</h1>
+          <p class="lead">เล่นแบบเพลินๆ — เลือกโหมด แล้วเริ่มได้เลย</p>
+        </div>
+      </header>
+
+      <div class="board-card" style="margin-top:12px">
+        <div id="status" class="muted">โหมด: <span id="modeText">Player vs Bot</span> • เทิร์น: <span id="turnText">X</span></div>
+        <div id="board" class="board" style="margin-top:14px">
+          <!-- 9 cells inserted by JS -->
+        </div>
+
+        <div class="controls">
+          <div style="display:flex;gap:8px">
+            <button id="restart" class="btn secondary">เริ่มใหม่</button>
+            <button id="resetScore" class="btn">รีเซ็ตสกอร์</button>
+          </div>
+          <div class="small muted">ระดับความยาก: ง่าย (สุ่ม) | ปานกลาง (บล็อก/ชนะ) | ยาก (สมบูรณ์ - Minimax)</div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div>
+        <label>โหมดการเล่น</label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="option-btn" id="mode_hvh">เล่นกับคน</button>
+          <button class="option-btn" id="mode_hvb">เล่นกับบอท</button>
+        </div>
+      </div>
+
+      <div>
+        <label>ระดับความยาก (เมื่อเล่นกับบอท)</label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="option-btn" data-diff="easy">ง่าย</button>
+          <button class="option-btn" data-diff="medium">ปานกลาง</button>
+          <button class="option-btn" data-diff="hard">ยาก</button>
+        </div>
+      </div>
+
+      <div>
+        <label>คะแนน</label>
+        <div class="score">
+          <div class="item">
+            <div class="small">ผู้เล่น X</div>
+            <div id="scoreX" style="font-size:18px;font-weight:800">0</div>
+          </div>
+          <div class="item">
+            <div class="small">ผู้เล่น O</div>
+            <div id="scoreO" style="font-size:18px;font-weight:800">0</div>
+          </div>
+          <div class="item">
+            <div class="small">เสมอ</div>
+            <div id="scoreT" style="font-size:18px;font-weight:800">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label>คำแนะนำ</label>
+        <div class="muted small">คลิกช่องเพื่อวางเครื่องหมาย. เมื่อเล่นกับบอท เลือกระดับความยากก่อนเริ่ม.</div>
+      </div>
+
+      <footer>
+        <div class="small">โทนสี: ชมพู 🌸</div>
+        <div class="small">โดย: ผู้สอน</div>
+      </footer>
+    </aside>
+  </div>
+
+  <script>
+    // Game state
+    const boardEl = document.getElementById('board');
+    const turnText = document.getElementById('turnText');
+    const modeText = document.getElementById('modeText');
+    const scoreX = document.getElementById('scoreX');
+    const scoreO = document.getElementById('scoreO');
+    const scoreT = document.getElementById('scoreT');
+
+    let board = Array(9).fill('');
+    let xTurn = true; // X always starts
+    let playingAgainstBot = true;
+    let botDifficulty = 'medium';
+    let scores = { X:0, O:0, T:0 };
+    let gameOver = false;
+
+    // Setup UI
+    function renderBoard(){
+      boardEl.innerHTML = '';
+      board.forEach((v,i)=>{
+        const cell = document.createElement('div');
+        cell.className = 'cell' + (v? ' taken' : '');
+        cell.dataset.index = i;
+        cell.innerText = v;
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      });
+    }
+
+    function onCellClick(e){
+      const idx = Number(e.currentTarget.dataset.index);
+      if(gameOver) return;
+      if(board[idx]) return;
+      if(playingAgainstBot && !xTurn) return; // if bot is O and it's O's turn
+      makeMove(idx, xTurn ? 'X' : 'O');
+      if(!gameOver && playingAgainstBot){
+        // bot move
+        setTimeout(()=>{
+          botMove();
+        }, 320);
+      }
+    }
+
+    function makeMove(idx, player){
+      if(board[idx] || gameOver) return false;
+      board[idx] = player;
+      xTurn = (player !== 'X') ? true : false;
+      updateTurnText();
+      renderBoard();
+      checkResult();
+      return true;
+    }
+
+    function updateTurnText(){
+      turnText.innerText = xTurn ? 'X' : 'O';
+    }
+
+    function checkResult(){
+      const lines = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      for(const line of lines){
+        const [a,b,c] = line;
+        if(board[a] && board[a]===board[b] && board[b]===board[c]){
+          // winner
+          gameOver = true;
+          highlightWin(line);
+          const winner = board[a];
+          modeText.innerText = `ผู้ชนะ: ${winner}`;
+          scores[winner]++;
+          updateScores();
+          return winner;
+        }
+      }
+      if(board.every(cell=>cell)){
+        gameOver = true;
+        modeText.innerText = 'เสมอ!';
+        scores.T++;
+        updateScores();
+        return 'T';
+      }
+      return null;
+    }
+
+    function highlightWin(line){
+      line.forEach(i=>{
+        const cell = boardEl.querySelector(`[data-index='${i}']`);
+        if(cell){
+          cell.style.boxShadow = '0 12px 26px rgba(255,77,144,0.18)';
+          cell.style.transform = 'scale(1.04)';
+        }
+      });
+    }
+
+    function updateScores(){
+      scoreX.innerText = scores.X;
+      scoreO.innerText = scores.O;
+      scoreT.innerText = scores.T;
+    }
+
+    // Bot strategies
+    function botMove(){
+      if(!playingAgainstBot || gameOver) return;
+      const botPlayer = xTurn ? 'X' : 'O';
+      const human = botPlayer==='X'?'O':'X';
+      let idx;
+      if(botDifficulty==='easy'){
+        idx = randomMove();
+      }else if(botDifficulty==='medium'){
+        idx = winningMove(botPlayer) ?? winningMove(human) ?? randomMove();
+      }else{
+        idx = bestMove(board, botPlayer);
+      }
+      if(typeof idx === 'number'){
+        makeMove(idx, botPlayer);
+      }
+    }
+
+    function randomMove(){
+      const avail = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(avail.length===0) return null;
+      return avail[Math.floor(Math.random()*avail.length)];
+    }
+
+    function winningMove(player){
+      for(let i=0;i<9;i++){
+        if(!board[i]){
+          board[i]=player;
+          const win = checkImmediateWin(board, player);
+          board[i]='';
+          if(win) return i;
+        }
+      }
+      return null;
+    }
+
+    function checkImmediateWin(bd, player){
+      const lines = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      for(const [a,b,c] of lines){
+        if(bd[a]===player && bd[b]===player && bd[c]===player) return true;
+      }
+      return false;
+    }
+
+    // Minimax for hard
+    function bestMove(currentBoard, player){
+      // returns index
+      const opponent = player === 'X' ? 'O' : 'X';
+      const avail = currentBoard.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(avail.length===9) return [0,2,4,6,8][Math.floor(Math.random()*5)]; // opening move random corner/center
+
+      function minimax(bd, depth, isMax){
+        const winner = evaluateBoard(bd);
+        if(winner!==null) return winner;
+        if(bd.every(c=>c)) return 0;
+
+        if(isMax){
+          let best = -Infinity;
+          for(let i=0;i<9;i++){
+            if(!bd[i]){
+              bd[i]=player;
+              const val = minimax(bd, depth+1, false);
+              bd[i]='';
+              best = Math.max(best, val);
+            }
+          }
+          return best;
+        }else{
+          let best = Infinity;
+          for(let i=0;i<9;i++){
+            if(!bd[i]){
+              bd[i]=opponent;
+              const val = minimax(bd, depth+1, true);
+              bd[i]='';
+              best = Math.min(best, val);
+            }
+          }
+          return best;
+        }
+      }
+
+      function evaluateBoard(bd){
+        const lines = [
+          [0,1,2],[3,4,5],[6,7,8],
+          [0,3,6],[1,4,7],[2,5,8],
+          [0,4,8],[2,4,6]
+        ];
+        for(const [a,b,c] of lines){
+          if(bd[a] && bd[a]===bd[b] && bd[b]===bd[c]){
+            return bd[a]===player ? 10 : -10;
+          }
+        }
+        return null;
+      }
+
+      let bestVal = -Infinity;
+      let bestIdx = null;
+      for(let i=0;i<9;i++){
+        if(!currentBoard[i]){
+          currentBoard[i] = player;
+          const moveVal = minimax(currentBoard, 0, false);
+          currentBoard[i] = '';
+          if(moveVal > bestVal){
+            bestVal = moveVal;
+            bestIdx = i;
+          }
+        }
+      }
+      return bestIdx ?? randomMove();
+    }
+
+    // helpers
+    document.getElementById('restart').addEventListener('click', ()=>{
+      resetBoard();
+    });
+    document.getElementById('resetScore').addEventListener('click', ()=>{
+      scores = {X:0,O:0,T:0}; updateScores(); resetBoard();
+    });
+
+    document.getElementById('mode_hvh').addEventListener('click', ()=>{
+      playingAgainstBot = false; modeText.innerText='ผู้เล่น vs ผู้เล่น'; document.getElementById('mode_hvh').style.borderColor='rgba(255,77,144,0.22)'; document.getElementById('mode_hvb').style.borderColor='';
+    });
+    document.getElementById('mode_hvb').addEventListener('click', ()=>{
+      playingAgainstBot = true; modeText.innerText='Player vs Bot'; document.getElementById('mode_hvb').style.borderColor='rgba(255,77,144,0.22)'; document.getElementById('mode_hvh').style.borderColor='';
+    });
+
+    document.querySelectorAll('[data-diff]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        botDifficulty = btn.dataset.diff;
+        document.querySelectorAll('[data-diff]').forEach(b=>b.style.borderColor='');
+        btn.style.borderColor='rgba(255,77,144,0.22)';
+      });
+    });
+
+    function resetBoard(){
+      board = Array(9).fill('');
+      xTurn = true;
+      gameOver = false;
+      modeText.innerText = playingAgainstBot ? 'Player vs Bot' : 'ผู้เล่น vs ผู้เล่น';
+      updateTurnText();
+      renderBoard();
+      // clear highlights
+      setTimeout(()=>{
+        document.querySelectorAll('.cell').forEach(c=>{c.style.boxShadow='';c.style.transform='';});
+      },100);
+      // if bot is X and starts
+      if(playingAgainstBot && !xTurn){
+        setTimeout(botMove, 250);
+      }
+    }
+
+    // initial
+    renderBoard();
+    updateTurnText();
+
+  </script>
+</body>
+</html>
